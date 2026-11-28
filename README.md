@@ -40,6 +40,32 @@ bundle exec rake test
 ruby examples/demo.rb
 ```
 
+## Testing
+
+`bundle exec rake test` runs the Minitest suite with warnings enabled. It covers:
+
+- **Behaviour**: the task's 40/60 example, sells before buys with each group sorted by ticker, an already balanced portfolio, an unallocated holding sold in full, an allocated stock bought from scratch, a zero-value portfolio, a single stock at 100%, exact thirds, a stock neither held nor allocated, cash modelled as a stock priced at 1, and Float weights accepted exactly.
+- **Invariants**: buys cost exactly what sells raise, rebalancing twice returns `[]`, `rebalance` does not modify the portfolio, and `update_price` changes the next result.
+- **Validation**: bad tickers, prices, shares, weights, keys and collections, plus a `Stock` subclass whose `current_price` returns 0 or a Float.
+
+To try it by hand:
+
+```
+irb -Ilib -rportfolio_rebalancer
+```
+
+```ruby
+include PortfolioRebalancer
+meta = Stock.new("META", 500)
+aapl = Stock.new("AAPL", 200)
+p = Portfolio.new(stocks: [meta, aapl], holdings: { "META" => 10 }, allocation: { "META" => 0.4, "AAPL" => 0.6 })
+puts p.rebalance          # SELL META 6, BUY AAPL 15
+p.current_weights         # {"META" => (1/1), "AAPL" => (0/1)}
+aapl.update_price(250)
+puts p.rebalance          # BUY AAPL is now 12 shares
+Portfolio.new(stocks: [meta], holdings: {}, allocation: { "META" => 0.5 })  # raises PortfolioRebalancer::Error
+```
+
 ## Approach
 
 For each stock, the target value is `total * weight` (weight 0 if unallocated), `delta = target - current value`, and the trade is `|delta| / price` shares, a buy if positive and a sell if negative. Because the weights sum to exactly 1 and all arithmetic is exact, three invariants hold:
