@@ -47,6 +47,12 @@ class StockTest < Minitest::Test
     assert_equal 100, stock.current_price
   end
 
+  def test_error_is_distinguishable_from_ruby_argument_errors
+    assert_operator Error, :<, ArgumentError
+    error = assert_raises(ArgumentError) { Portfolio.new(stocks: [], holdings: {}) }
+    refute_kind_of Error, error
+  end
+
   def test_unsupported_number_error_mentions_bigdecimal_hint
     error = assert_raises(Error) { Stock.new("META", Object.new) }
     assert_match(/\.to_r/, error.message)
