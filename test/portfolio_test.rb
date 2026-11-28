@@ -8,6 +8,10 @@ class PortfolioTest < Minitest::Test
   def meta = @meta ||= stock("META", 100)
   def aapl = @aapl ||= stock("AAPL", 50)
 
+  def trade(ticker, action, shares, price)
+    Trade.new(ticker: ticker, action: action, shares: shares.to_r, price: price.to_r)
+  end
+
   def test_invalid_portfolios
     s = [meta, aapl]
     one = { "META" => 1 }
@@ -50,5 +54,12 @@ class PortfolioTest < Minitest::Test
     live = Class.new(Stock) { def current_price = 2.5 }.new("LIVE", 1)
     p = portfolio([live], holdings: { "LIVE" => 2 }, allocation: { "LIVE" => 1 })
     assert_equal 5, p.total_value
+  end
+
+  def test_trade_to_s_and_to_h
+    t = trade("META", :sell, Rational(1, 3), Rational(201, 2))
+    assert_equal "SELL META  0.333333 shares @ 100.50 = 33.50", t.to_s
+    assert_equal({ ticker: "META", action: :sell, shares: Rational(1, 3), price: Rational(201, 2),
+                   value: Rational(67, 2) }, t.to_h)
   end
 end
