@@ -33,4 +33,22 @@ class PortfolioTest < Minitest::Test
       assert_match message, error.message
     end
   end
+
+  def test_current_weights_cover_every_stock
+    p = portfolio([meta, aapl], holdings: { "META" => 1 }, allocation: { "META" => 1 })
+    assert_equal({ "META" => 1, "AAPL" => 0 }, p.current_weights)
+    assert_equal 100, p.total_value
+  end
+
+  def test_zero_value_portfolio
+    p = portfolio([meta], allocation: { "META" => 1 })
+    assert_equal({}, p.current_weights)
+    assert_equal 0, p.total_value
+  end
+
+  def test_subclass_returning_a_float_is_coerced
+    live = Class.new(Stock) { def current_price = 2.5 }.new("LIVE", 1)
+    p = portfolio([live], holdings: { "LIVE" => 2 }, allocation: { "LIVE" => 1 })
+    assert_equal 5, p.total_value
+  end
 end

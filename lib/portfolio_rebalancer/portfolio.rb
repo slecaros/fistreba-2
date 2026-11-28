@@ -10,7 +10,31 @@ module PortfolioRebalancer
       validate_weights_sum
     end
 
+    def total_value = value_of(price_snapshot)
+
+    def current_weights
+      prices = price_snapshot
+      total = value_of(prices)
+      return {} if total.zero?
+
+      prices.to_h { |ticker, price| [ticker, shares_of(ticker) * price / total] }
+    end
+
     private
+
+    def shares_of(ticker) = @holdings.fetch(ticker, 0)
+
+    def value_of(prices)
+      @holdings.sum(Rational(0)) { |ticker, shares| shares * prices.fetch(ticker) }
+    end
+
+    def price_snapshot
+      @stocks.to_h { |stock| [stock.ticker, validated_price(stock)] }
+    end
+
+    def validated_price(stock)
+      PortfolioRebalancer.to_rational(stock.current_price, "#{stock.ticker} current_price")
+    end
 
     def validate_stocks(stocks)
       raise Error, "stocks must be a non-empty Array of Stock" unless stocks.is_a?(Array) && !stocks.empty?
