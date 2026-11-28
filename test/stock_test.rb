@@ -19,6 +19,12 @@ class StockTest < Minitest::Test
     assert_predicate stock.ticker, :frozen?
   end
 
+  def test_update_price
+    stock = stock("META", 100)
+    stock.update_price(Rational(250, 3))
+    assert_equal Rational(250, 3), stock.current_price
+  end
+
   def test_invalid_tickers
     ["", nil, :META, 1].each do |ticker|
       error = assert_raises(Error) { Stock.new(ticker, 1) }
@@ -33,6 +39,12 @@ class StockTest < Minitest::Test
       assert_match(/META price/, error.message)
       assert_match(message, error.message)
     end
+  end
+
+  def test_failed_update_keeps_previous_price
+    stock = stock("META", 100)
+    assert_raises(Error) { stock.update_price(-1) }
+    assert_equal 100, stock.current_price
   end
 
   def test_unsupported_number_error_mentions_bigdecimal_hint

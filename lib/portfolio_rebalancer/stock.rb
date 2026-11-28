@@ -10,12 +10,16 @@ module PortfolioRebalancer
       end
 
       @ticker = ticker.dup.freeze
+      update_price(price)
+    end
+
+    def current_price = @price
+
+    def update_price(price)
       price = PortfolioRebalancer.to_rational(price, "#{ticker} price")
       raise Error, "#{ticker} price must be greater than 0, got #{price.to_f}" unless price.positive?
 
       @price = price
     end
-
-    def current_price = @price
   end
 end
