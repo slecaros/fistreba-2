@@ -102,4 +102,59 @@ class PortfolioTest < Minitest::Test
     p = portfolio([meta, aapl], holdings: { "META" => 3, "AAPL" => 2 }, allocation: { "META" => 1 })
     assert_equal [trade("AAPL", :sell, 2, 50), trade("META", :buy, 1, 100)], p.rebalance
   end
+
+  def test_thirds_are_exact
+    stocks = [stock("A", 7), stock("B", 11), stock("C", 13)]
+    third = Rational(1, 3)
+    allocation = { "A" => third, "B" => third, "C" => third }
+    holdings = { "A" => 5 }
+    after = apply(holdings, portfolio(stocks, holdings: holdings, allocation: allocation).rebalance)
+    assert_equal allocation, portfolio(stocks, holdings: after, allocation: allocation).current_weights
+  end
+
+  def test_trades_are_self_financing
+    stocks = [stock("A", 7), stock("B", 11), stock("C", 13)]
+    p = portfolio(stocks, holdings: { "A" => 5, "B" => 2 },
+                          allocation: { "A" => 0.2, "B" => 0.3, "C" => 0.5 })
+    trades = p.rebalance.group_by(&:action)
+    assert_equal trades[:sell].sum(&:value), trades[:buy].sum(&:value)
+  end
+
+  def test_rebalancing_twice_is_idempotent
+    stocks = [stock("A", 7), stock("B", 11), stock("C", 13)]
+    allocation = { "A" => Rational(1, 7), "B" => Rational(2, 7), "C" => Rational(4, 7) }
+    holdings = { "A" => 5, "B" => 2 }
+    after = apply(holdings, portfolio(stocks, holdings: holdings, allocation: allocation).rebalance)
+    assert_empty portfolio(stocks, holdings: after, allocation: allocation).rebalance
+  end
+
+  def test_rebalance_does_not_change_the_portfolio
+    p = portfolio([meta, aapl], holdings: { "META" => 10 }, allocation: { "META" => 0.4, "AAPL" => 0.6 })
+    before = [p.total_value, p.current_weights]
+    p.rebalance
+    assert_equal before, [p.total_value, p.current_weights]
+  end
+
+  def test_update_price_changes_the_result
+    p = portfolio([meta, aapl], holdings: { "META" => 4, "AAPL" => 12 },
+                                allocation: { "META" => 0.4, "AAPL" => 0.6 })
+    assert_empty p.rebalance
+    aapl.update_price(100)
+    assert_equal [trade("AAPL", :sell, Rational(12, 5), 100), trade("META", :buy, Rational(12, 5), 100)], p.rebalance
+  end
+
+  def test_cash_modelled_as_a_stock_priced_at_one
+    cash = stock("CASH", 1)
+    p = portfolio([meta, cash], holdings: { "META" => 1, "CASH" => 100 },
+                                allocation: { "META" => 1 })
+    assert_equal [trade("CASH", :sell, 100, 1), trade("META", :buy, 1, 100)], p.rebalance
+  end
+
+  def test_float_weights_are_accepted_exactly
+    allocation = { "META" => 0.4, "AAPL" => 0.6 }
+    holdings = { "META" => 10 }
+    after = apply(holdings, portfolio([meta, aapl], holdings: holdings, allocation: allocation).rebalance)
+    weights = portfolio([meta, aapl], holdings: after, allocation: allocation).current_weights
+    assert_equal({ "META" => Rational(2, 5), "AAPL" => Rational(3, 5) }, weights)
+  end
 end
