@@ -22,4 +22,5 @@ module PortfolioRebalancer
 end
 
 require_relative "portfolio_rebalancer/stock"
+require_relative "portfolio_rebalancer/trade"
 require_relative "portfolio_rebalancer/portfolio"

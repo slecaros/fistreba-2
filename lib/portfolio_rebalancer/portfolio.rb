@@ -10,6 +10,13 @@ module PortfolioRebalancer
       validate_weights_sum
     end
 
+    def rebalance
+      prices = price_snapshot
+      total = value_of(prices)
+
+      sells_first(@stocks.filter_map { |stock| trade_for(stock, prices, total) })
+    end
+
     def total_value = value_of(price_snapshot)
 
     def current_weights
@@ -24,6 +31,19 @@ module PortfolioRebalancer
 
     def shares_of(ticker) = @holdings.fetch(ticker, 0)
 
+    def trade_for(stock, prices, total)
+      price = prices.fetch(stock.ticker)
+      delta = total * @allocation.fetch(stock.ticker, 0) - shares_of(stock.ticker) * price
+      return if delta.zero?
+
+      Trade.new(ticker: stock.ticker, action: delta.positive? ? :buy : :sell,
+                shares: delta.abs / price, price: price)
+    end
+
+    def sells_first(trades)
+      trades.sort_by { |trade| [trade.action == :sell ? 0 : 1, trade.ticker] }
+    end
+
     def value_of(prices)
       @holdings.sum(Rational(0)) { |ticker, shares| shares * prices.fetch(ticker) }
     end
@@ -33,7 +53,10 @@ module PortfolioRebalancer
     end
 
     def validated_price(stock)
-      PortfolioRebalancer.to_rational(stock.current_price, "#{stock.ticker} current_price")
+      price = PortfolioRebalancer.to_rational(stock.current_price, "#{stock.ticker} current_price")
+      raise Error, "#{stock.ticker} current_price must be greater than 0, got #{price.to_f}" unless price.positive?
+
+      price
     end
 
     def validate_stocks(stocks)
