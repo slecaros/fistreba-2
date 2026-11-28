@@ -89,4 +89,17 @@ class PortfolioTest < Minitest::Test
     p = portfolio([meta, aapl], holdings: { "META" => 1 }, allocation: { "META" => 1 })
     assert_empty p.rebalance
   end
+
+  def test_sells_come_before_buys_and_each_group_is_sorted
+    stocks = [stock("D", 10), stock("B", 10), stock("A", 10), stock("C", 10)]
+    p = portfolio(stocks, holdings: { "A" => 10, "B" => 10, "C" => 0, "D" => 0 },
+                          allocation: { "A" => 0, "B" => 0, "C" => 0.5, "D" => 0.5 })
+    assert_equal [trade("A", :sell, 10, 10), trade("B", :sell, 10, 10),
+                  trade("C", :buy, 10, 10), trade("D", :buy, 10, 10)], p.rebalance
+  end
+
+  def test_unallocated_holding_is_sold_in_full
+    p = portfolio([meta, aapl], holdings: { "META" => 3, "AAPL" => 2 }, allocation: { "META" => 1 })
+    assert_equal [trade("AAPL", :sell, 2, 50), trade("META", :buy, 1, 100)], p.rebalance
+  end
 end

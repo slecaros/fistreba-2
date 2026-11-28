@@ -14,7 +14,7 @@ module PortfolioRebalancer
       prices = price_snapshot
       total = value_of(prices)
 
-      @stocks.filter_map { |stock| trade_for(stock, prices, total) }
+      sells_first(@stocks.filter_map { |stock| trade_for(stock, prices, total) })
     end
 
     def total_value = value_of(price_snapshot)
@@ -38,6 +38,10 @@ module PortfolioRebalancer
 
       Trade.new(ticker: stock.ticker, action: delta.positive? ? :buy : :sell,
                 shares: delta.abs / price, price: price)
+    end
+
+    def sells_first(trades)
+      trades.sort_by { |trade| [trade.action == :sell ? 0 : 1, trade.ticker] }
     end
 
     def value_of(prices)
