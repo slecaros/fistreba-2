@@ -53,7 +53,10 @@ module PortfolioRebalancer
     end
 
     def validated_price(stock)
-      PortfolioRebalancer.to_rational(stock.current_price, "#{stock.ticker} current_price")
+      price = PortfolioRebalancer.to_rational(stock.current_price, "#{stock.ticker} current_price")
+      raise Error, "#{stock.ticker} current_price must be greater than 0, got #{price.to_f}" unless price.positive?
+
+      price
     end
 
     def validate_stocks(stocks)
