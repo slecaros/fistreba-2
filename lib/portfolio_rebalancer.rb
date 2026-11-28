@@ -20,3 +20,5 @@ module PortfolioRebalancer
   end
   private_class_method :float_to_rational
 end
+
+require_relative "portfolio_rebalancer/stock"
