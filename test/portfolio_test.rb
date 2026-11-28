@@ -46,6 +46,7 @@ class PortfolioTest < Minitest::Test
 
   def test_zero_value_portfolio
     p = portfolio([meta], allocation: { "META" => 1 })
+    assert_empty p.rebalance
     assert_equal({}, p.current_weights)
     assert_equal 0, p.total_value
   end
@@ -61,5 +62,31 @@ class PortfolioTest < Minitest::Test
     assert_equal "SELL META  0.333333 shares @ 100.50 = 33.50", t.to_s
     assert_equal({ ticker: "META", action: :sell, shares: Rational(1, 3), price: Rational(201, 2),
                    value: Rational(67, 2) }, t.to_h)
+  end
+
+  def test_task_example_forty_sixty
+    p = portfolio([meta, aapl], holdings: { "META" => 10, "AAPL" => 0 },
+                                allocation: { "META" => 0.4, "AAPL" => 0.6 })
+    assert_equal [trade("META", :sell, 6, 100), trade("AAPL", :buy, 12, 50)], p.rebalance
+  end
+
+  def test_balanced_portfolio_needs_no_trades
+    p = portfolio([meta, aapl], holdings: { "META" => 4, "AAPL" => 12 },
+                                allocation: { "META" => 0.4, "AAPL" => 0.6 })
+    assert_empty p.rebalance
+  end
+
+  def test_allocated_but_not_held_stock_is_bought
+    p = portfolio([meta, aapl], holdings: { "META" => 5 }, allocation: { "META" => 0.5, "AAPL" => 0.5 })
+    assert_equal [trade("META", :sell, 2.5, 100), trade("AAPL", :buy, 5, 50)], p.rebalance
+  end
+
+  def test_single_stock_at_full_allocation
+    assert_empty portfolio([meta], holdings: { "META" => 3 }, allocation: { "META" => 1 }).rebalance
+  end
+
+  def test_stock_neither_held_nor_allocated_produces_no_trade
+    p = portfolio([meta, aapl], holdings: { "META" => 1 }, allocation: { "META" => 1 })
+    assert_empty p.rebalance
   end
 end

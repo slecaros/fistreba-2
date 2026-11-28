@@ -10,6 +10,13 @@ module PortfolioRebalancer
       validate_weights_sum
     end
 
+    def rebalance
+      prices = price_snapshot
+      total = value_of(prices)
+
+      @stocks.filter_map { |stock| trade_for(stock, prices, total) }
+    end
+
     def total_value = value_of(price_snapshot)
 
     def current_weights
@@ -23,6 +30,15 @@ module PortfolioRebalancer
     private
 
     def shares_of(ticker) = @holdings.fetch(ticker, 0)
+
+    def trade_for(stock, prices, total)
+      price = prices.fetch(stock.ticker)
+      delta = total * @allocation.fetch(stock.ticker, 0) - shares_of(stock.ticker) * price
+      return if delta.zero?
+
+      Trade.new(ticker: stock.ticker, action: delta.positive? ? :buy : :sell,
+                shares: delta.abs / price, price: price)
+    end
 
     def value_of(prices)
       @holdings.sum(Rational(0)) { |ticker, shares| shares * prices.fetch(ticker) }
