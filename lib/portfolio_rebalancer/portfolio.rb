@@ -7,6 +7,7 @@ module PortfolioRebalancer
       tickers = @stocks.map(&:ticker)
       @holdings = validate_map("holdings", holdings, tickers)
       @allocation = validate_map("allocation", allocation, tickers)
+      validate_weights_sum
     end
 
     private
@@ -33,6 +34,16 @@ module PortfolioRebalancer
 
         [ticker, amount]
       end.freeze
+    end
+
+    def validate_weights_sum
+      sum = @allocation.values.sum(Rational(0))
+      raise Error, weights_sum_message(sum) unless sum == 1
+    end
+
+    def weights_sum_message(sum)
+      "allocation weights must sum to 1, got #{sum} (off by #{(sum - 1).to_f}). " \
+        "Weights are fractions (0.4 for 40%); pass computed or repeating fractions as Rationals, e.g. Rational(1, 3)"
     end
   end
 end

@@ -14,6 +14,10 @@ class PortfolioTest < Minitest::Test
     {
       /holdings for META must be >= 0/ => -> { portfolio(s, holdings: { "META" => -1 }, allocation: one) },
       /allocation for META must be >= 0/ => -> { portfolio(s, allocation: { "META" => -1, "AAPL" => 2 }) },
+      /must sum to 1, got 9\/10 / => -> { portfolio(s, allocation: { "META" => 0.4, "AAPL" => 0.5 }) },
+      /0\.4 for 40%.*Rational\(1, 3\)/ => lambda {
+        portfolio([meta, aapl, stock("X", 1)], allocation: { "META" => 1.0 / 3, "AAPL" => 1.0 / 3, "X" => 1.0 / 3 })
+      },
       /holdings key "GOOG"/ => -> { portfolio(s, holdings: { "GOOG" => 1 }, allocation: one) },
       /allocation key "GOOG"/ => -> { portfolio(s, allocation: { "GOOG" => 1 }) },
       /holdings key :META/ => -> { portfolio(s, holdings: { META: 1 }, allocation: one) },
