@@ -49,7 +49,8 @@ class StockTest < Minitest::Test
 
   def test_error_is_distinguishable_from_ruby_argument_errors
     assert_operator Error, :<, ArgumentError
-    assert_raises(ArgumentError) { Portfolio.new(stocks: [], holdings: {}) }
+    error = assert_raises(ArgumentError) { Portfolio.new(stocks: [], holdings: {}) }
+    refute_kind_of Error, error
   end
 
   def test_unsupported_number_error_mentions_bigdecimal_hint

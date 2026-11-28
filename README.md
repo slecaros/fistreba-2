@@ -32,7 +32,7 @@ BUY  AAPL  12.000000 shares @ 250.00 = 3000.00
 
 ## Running
 
-Requires Ruby >= 3.2 (tested on 4.0.10 with minitest 6.0; not CI-tested on 3.2).
+Requires Ruby >= 3.3 (tested on 4.0.10 with minitest 6.1; not CI-tested on 3.3).
 
 ```
 bundle install
@@ -64,12 +64,18 @@ Alternatives considered and rejected:
 ## Assumptions
 
 - A Stock subclass that overrides `current_price` must return a positive number; it is coerced and checked.
+- Shares held are a separate `holdings` input (ticker to shares), since the task does not say where quantities live.
+- A subclass overriding `current_price` (e.g. a live feed) still passes an initial positive price to `super`, because `Stock#initialize` validates it.
 - `Stock` takes positional arguments (two obvious fields), `Portfolio` takes keywords (three collections).
 - Fractional shares are allowed. No fees or taxes, a single currency.
 - "APPL" in the task is read as AAPL.
 - "Receives the last available price" is read as `update_price` plus `current_price`.
 - Cash can be modelled as `Stock.new("CASH", 1)`.
 - All validation failures raise `PortfolioRebalancer::Error`, a subclass of `ArgumentError`.
+
+## Known limitations
+
+- `rebalance`, `total_value` and `current_weights` each take their own price snapshot, so with a live-feed subclass, calling `current_weights` then `rebalance` can see different prices; within one `rebalance` call prices are consistent.
 
 ## Precision
 

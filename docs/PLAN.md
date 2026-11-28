@@ -8,14 +8,14 @@
 > Important: If you use LLMs that's ok, but you must share the conversations.
 
 ## Decisions fixed by the user
-- Ruby. Tested on Ruby 4.0.10 with minitest 6.0, and `Gemfile.lock` is committed. The code is intended to run on Ruby >= 3.2, so it uses no 3.4+ syntax such as the `it` block parameter. It has not been CI-tested on 3.2.
+- Ruby. Tested on Ruby 4.0.10 with minitest 6.1, and `Gemfile.lock` is committed. The code is intended to run on Ruby >= 3.3, so it uses no 3.4+ syntax such as the `it` block parameter. It has not been CI-tested on 3.3.
 - Fractional shares are allowed.
 - The LLM conversations are shared by exporting the main session (`/export`) into `docs/llm-conversations/`. The export includes the subagents' final reports, not their full internal transcripts. The README states this as what the user chose to include, not as an exact description of the export format.
 
 ## Guiding principle
 The task asks for a *simple* Portfolio class. The rebalance algorithm and its invariants are the headline. Validation exists only to protect correctness: exactness, no division by zero, no silent data loss. It is not meant to defend against every possible input.
 
-## Review history (fight-me + devil's advocate, six rounds)
+## Review history (fight-me + devil's advocate, seven rounds (v1 to v7))
 - **v1 → v2**
   - Switched from BigDecimal to core `Rational`. In Ruby 4, BigDecimal is a bundled gem rather than a default one, and `BigDecimal(Rational(1,3))` raises.
   - Kept shares exact, so the trades pay for themselves exactly and never sell more than is held.
@@ -53,15 +53,19 @@ The task asks for a *simple* Portfolio class. The rebalance algorithm and its in
   - Added Hash type checks for holdings and allocation.
   - `Trade#to_s` now shows the price.
   - Added an ordering test, a non-numeric weight row and a non-String ticker row.
+- **v7 -> implementation**
+  - Reintroduced `PortfolioRebalancer::Error < ArgumentError` so callers can tell validation failures from Ruby's own ArgumentError (e.g. a missing keyword).
+  - `to_rational(value, what)` takes a field label for error messages.
+  - Ruby requirement raised to >= 3.3 (minitest 6.1 depends on prism 2.1, which requires Ruby >= 3.3).
 
 ## Completion criteria
 1. **`PortfolioRebalancer.to_rational(x)`** (`@api private`)
    - Accepts Integer, Rational, and finite Float. A Float is converted through its text, `Rational(x.to_s)`, so 0.1 becomes 1/10.
-   - Anything else raises `ArgumentError`: nil, booleans, Strings, Symbols, Complex, Infinity and NaN. TypeError and RangeError never escape.
+   - Anything else raises `PortfolioRebalancer::Error` (an `ArgumentError`): nil, booleans, Strings, Symbols, Complex, Infinity and NaN. TypeError and RangeError never escape.
 2. **`Stock.new(ticker, price)`**
    - `ticker` must be a non-empty String. It is stored as `ticker.dup.freeze`, exactly as given, with no case folding.
    - `current_price` returns the last price as a Rational. `update_price(price)` receives a new last price. The price must be > 0.
-   - Invalid input raises `ArgumentError`.
+   - Invalid input raises `PortfolioRebalancer::Error` (an `ArgumentError`).
 3. **`Portfolio.new(stocks:, holdings:, allocation:)`** (all three keywords are required)
    - `stocks` is a non-empty Array of `Stock` with unique tickers. It is checked with `is_a?`, so subclasses are accepted. This is where prices come from.
    - `holdings` maps ticker to shares, e.g. `{ "META" => shares }`, with shares >= 0. A stock missing from holdings has 0 shares.
@@ -69,12 +73,12 @@ The task asks for a *simple* Portfolio class. The rebalance algorithm and its in
      - Each weight must be >= 0, and the weights must sum to exactly 1. With Rational the comparison is exact.
      - If they don't, the error message shows the actual sum and one hint: weights are fractions (0.4 for 40%), and repeating fractions should be passed as exact Rationals, e.g. `Rational(1, 3)`.
    - Every key in holdings and allocation must be a String ticker present in `stocks`.
-   - `holdings` and `allocation` must be Hashes. Any invalid input, including a failed number conversion, raises `ArgumentError`, with a message that names the field and the ticker. The empty-`stocks` check is redundant with the other checks; it stays only for a clearer message.
+   - `holdings` and `allocation` must be Hashes. Any invalid input, including a failed number conversion, raises `PortfolioRebalancer::Error` (an `ArgumentError`), with a message that names the field and the ticker. The empty-`stocks` check is redundant with the other checks; it stays only for a clearer message.
    - The collections are stored as frozen copies. The Stock objects are kept by reference, so prices stay live: `update_price` affects the next `rebalance`.
 4. **`Portfolio#rebalance`** returns an Array of `Trade`.
    - Each Trade has `ticker`, `action` (:buy/:sell), `shares` (a Rational > 0) and `price`. `value` is a method that returns shares * price.
    - Sells come first, because they fund the buys. Each group is sorted by ticker.
-   - The method changes nothing. It builds one private snapshot of prices (`{ticker => price}`) per call, so all trades use the same prices. Each price passes through `to_rational` and a `> 0` check, raising `ArgumentError` naming the ticker. This is the contract for subclasses that override `current_price`. `total_value` and `current_weights` use the same private snapshot method.
+   - The method changes nothing. It builds one private snapshot of prices (`{ticker => price}`) per call, so all trades use the same prices. Each price passes through `to_rational` and a `> 0` check, raising `PortfolioRebalancer::Error` (an `ArgumentError`) naming the ticker. This is the contract for subclasses that override `current_price`. `total_value` and `current_weights` use the same private snapshot method.
 5. **Algorithm**
    - Compute `total = Σ shares_i * price_i`.
    - For each stock, `target = total * weight`, with weight 0 if the stock isn't allocated. Then `delta = target - current_value` and `shares = |delta| / price`. Skip the stock if `delta == 0`.
@@ -87,7 +91,7 @@ The task asks for a *simple* Portfolio class. The rebalance algorithm and its in
    - `current_weights` returns `{ticker => Rational}` for every stock in `stocks`, or `{}` when the total is 0.
    - `Trade#to_h` returns the Data fields plus `value`.
    - `Trade#to_s` uses `format`, which is exact for Rational and rounds half away from zero. It shows shares to 6 decimals and both price and value to 2.
-7. **Tests** (Minitest 6 API: `assert_nil`, no mock or stub; validation tests use `assert_raises(ArgumentError)` and check the message)
+7. **Tests** (Minitest 6 API: `assert_nil`, no mock or stub; validation tests use `assert_raises(PortfolioRebalancer::Error)` and check the message)
    - **Behaviour:**
      - the task's 40/60 META/AAPL example;
      - ordering: sells come before buys, and each group is sorted by ticker (multi-stock case, full Array asserted);
@@ -140,7 +144,7 @@ Deposits and withdrawals as a concept, fees, taxes and tax lots, broker precisio
 
 ## File layout
 ```
-Gemfile, Gemfile.lock        # dev only: minitest (>= 5.16, resolves to 6.0), rake
+Gemfile, Gemfile.lock        # dev only: minitest (>= 5.16, resolves to 6.1), rake
 Rakefile                     # default task: test
 lib/portfolio_rebalancer.rb  # requires + to_rational
 lib/portfolio_rebalancer/stock.rb

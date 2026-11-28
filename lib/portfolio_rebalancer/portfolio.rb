@@ -115,8 +115,8 @@ module PortfolioRebalancer
       sum = @allocation.values.sum(Rational(0))
       return if sum == 1
 
-      raise Error, "allocation weights must sum to 1, got #{sum} (~#{sum.to_f}). Weights are fractions " \
-                   "(0.4 for 40%); pass repeating fractions as Rationals, e.g. Rational(1, 3)"
+      raise Error, "allocation weights must sum to 1, got #{sum} (off by #{(sum - 1).to_f}). " \
+                   "Weights are fractions (0.4 for 40%); pass computed or repeating fractions as Rationals, e.g. Rational(1, 3)"
     end
   end
 end

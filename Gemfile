@@ -2,7 +2,7 @@
 
 source "https://rubygems.org"
 
-ruby ">= 3.2"
+ruby ">= 3.3"
 
 # Development only: the library itself depends on nothing but core Ruby.
 gem "minitest", ">= 5.16"
